@@ -2,8 +2,8 @@ import { cp, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'nod
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { article, feed, notFound } from './render.mjs';
-import { categories, homeCategory } from './site.mjs';
+import { article, feed, notFound, seriesPage } from './render.mjs';
+import { categories, homeCategory, series } from './site.mjs';
 
 const project = await realpath(fileURLToPath(new URL('..', import.meta.url)));
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -40,7 +40,13 @@ async function readPost(folder, filename, preview) {
       throw new Error('글 정보는 JSON 객체여야 합니다.');
     }
 
-    const { title, summary, date, category: key, cover, coverAlt } = metadata;
+    const { title, summary, date, category: key, cover, coverAlt, series: seriesKey, seriesOrder } = metadata;
+    const collection = series.find(({ key }) => key === seriesKey);
+    if (seriesKey !== undefined && !collection) throw new Error('등록되지 않은 series입니다.');
+    if (collection && (!Number.isSafeInteger(seriesOrder) || seriesOrder < 1)) {
+      throw new Error('시리즈 글의 seriesOrder에는 양의 정수를 입력하세요.');
+    }
+    if (!collection && seriesOrder !== undefined) throw new Error('seriesOrder와 함께 series를 지정하세요.');
     const category = categories.find((entry) => entry.key === key && key !== 'all');
     const body = match[2].trim();
     if (![title, summary].every((value) => typeof value === 'string' && value.trim())) {
@@ -63,7 +69,7 @@ async function readPost(folder, filename, preview) {
       throw new Error('coverAlt에는 이미지 설명을 입력하세요.');
     }
 
-    return { slug, title, summary, date, publishedAt, category, cover, coverAlt, body, preview, path: `/posts/${slug}/` };
+    return { slug, title, summary, date, publishedAt, category, cover, coverAlt, body, preview, series: collection, seriesOrder, path: `/posts/${slug}/` };
   } catch (error) {
     throw new Error(`${folder}/${filename}: ${error.message}`, { cause: error });
   }
@@ -85,6 +91,13 @@ async function writePage(output, route, html) {
 export async function buildSite({ preview = false } = {}) {
   const publicPosts = await readPosts('content');
   const posts = preview && publicPosts.length === 0 ? await readPosts('preview', true) : publicPosts;
+  const collections = series.map((collection) => {
+    const members = posts.filter((post) => post.series === collection).sort((a, b) => a.seriesOrder - b.seriesOrder);
+    if (new Set(members.map((post) => post.seriesOrder)).size !== members.length) {
+      throw new Error(`${collection.key}: seriesOrder가 중복되었습니다.`);
+    }
+    return { ...collection, posts: members };
+  });
   const output = join(project, preview ? '.preview-dist' : 'dist');
   const existingOutput = await realpath(output).catch((error) => {
     if (error.code === 'ENOENT') return null;
@@ -96,9 +109,10 @@ export async function buildSite({ preview = false } = {}) {
   await mkdir(output, { recursive: true });
   await cp(join(project, 'assets'), join(output, 'assets'), { recursive: true });
   await Promise.all([
-    writePage(output, '/', feed(homeCategory, posts, preview, '/')),
+    writePage(output, '/', feed(homeCategory, posts, preview, '/', collections)),
     ...categories.map((category) => writePage(output, category.path, feed(category, posts, preview))),
-    ...posts.map((post, index) => writePage(output, post.path, article(post, posts[index - 1], posts[index + 1], preview))),
+    ...collections.map((collection) => writePage(output, collection.path, seriesPage(collection, preview))),
+    ...posts.map((post, index) => writePage(output, post.path, article(post, posts[index - 1], posts[index + 1], preview, collections.find(({ key }) => key === post.series?.key)))),
     writeFile(join(output, '404.html'), notFound(), 'utf8'),
   ]);
   console.log(`Built ${posts.length} posts in ${output}`);

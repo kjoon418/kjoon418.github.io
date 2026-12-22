@@ -14,3 +14,13 @@ export const categories = [
 ];
 
 export const homeCategory = categories.find(({ key }) => key === 'tech');
+
+export const series = [
+  {
+    key: 'system-design',
+    title: '시스템 디자인',
+    summary: '요구사항 정의부터 메시지 큐·로깅·스케줄러까지 시스템 설계의 선택과 이유 알아보기',
+    featured: true,
+    path: '/series/system-design/',
+  },
+];

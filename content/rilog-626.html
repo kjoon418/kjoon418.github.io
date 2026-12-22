@@ -1,0 +1,76 @@
+<!--
+{
+  "title": "[시스템 디자인] 분산 태스크 스케줄러",
+  "summary": "리스와 펜싱 토큰으로 작업 중복을 제어하는 분산 스케줄러 설계하기",
+  "date": "2026-11-25T03:48:42.481Z",
+  "category": "tech",
+  "cover": "/assets/rilog/626-cover.png",
+  "coverAlt": "[시스템 디자인] 분산 태스크 스케줄러",
+  "series": "system-design",
+  "seriesOrder": 8
+}
+-->
+<blockquote><strong>정해진 시간에 정산 작업</strong>을 수행해야 한다고 가정해보자.<br>정산 기능을 어떻게 설계해야 할까?</blockquote>
+<h2 id="간단하게-만들어보자">간단하게 만들어보자</h2>
+<p>매일 오전 4시에 정산 작업을 수행해야 한다고 가정해보자.<br>어떻게 만들어볼까?</p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-1.webp#1024x416" alt="" width="416" loading="lazy"><figcaption>애플리케이션의 스케줄러가 정산 작업을 수행하게 만들었다</figcaption></figure>
+<p><strong>애플리케이션에 스케줄러를 구현</strong>해 매일 4시에 정산 작업을 수행하게 만들면 간단하다.<br>어떤 문제가 생길까?</p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-2.webp#1024x512" alt="" width="416" loading="lazy"><figcaption>서버가 한 대면 서버가 죽었을 때 정산도 누락된다. 서버가 여러 대면 정산 작업이 여러 번 실행된다</figcaption></figure>
+<p>애플리케이션 서버가 한 대면 어떻게 될까?<br>그 <strong>서버가 죽으면 정산 로직이 시작조차 하지 않고 넘어간다</strong>.<br>정산 로직이 실패했다는 사실조차 파악하기 어렵다.</p>
+<p>애플리케이션 서버가 여러 대면 어떻게 될까?<br>스케줄러가 서버마다 돌아가니, <strong>정산 작업이 서버 개수만큼 실행</strong>된다.</p>
+<h2 id="문제를-해결하자">문제를 해결하자</h2>
+<blockquote><strong>타이머</strong>: 언제 무엇을 실행할지를 정해 놓은 <strong>예약 하나</strong><br><strong>워커:</strong> 처리할 <strong>일을 받아 실제로 실행</strong>하는 프로그램(혹은 실행 주체)</blockquote>
+<p>앞으로는 스케줄러 뿐 아니라 다양한 상황을 설명하기 위해 ‘타이머’, ‘워커’라는 용어를 사용할 것이다.<br>타이머가 어떤 의미인지 이해한 후 넘어가자.</p>
+<h3 id="1.-서버가-멈추면-작업을-건너뛴다-→-타이머를-저장소에-보관한다">1. 서버가 멈추면 작업을 건너뛴다 → 타이머를 저장소에 보관한다</h3>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-3.webp#1024x524" alt="" width="464" loading="lazy"><figcaption>타이머를 서버 밖에 보관하면, 서버가 재시작해도 타이머가 사라지지 않는다</figcaption></figure>
+<p>만약 타이머를 서버 메모리에서 관리하면, 서버가 재시작할 때 타이머 정보가 모두 사라진다.<br>이를 방지하고 싶다면, <strong>타이머를 서버 밖 저장소에 보관</strong>하자.</p>
+<h3 id="2.-여러-워커가-작업을-처리할-수-있다-→-LOCK">2. 여러 워커가 작업을 처리할 수 있다 → LOCK</h3>
+<p>워커를 한 대만 쓰면, 다음과 같은 문제가 발생한다.</p>
+<ol>
+<li>그 워커가 죽는 순간 기능 자체가 멈춘다.</li>
+<li>오래 걸리는 작업이라면, 워커 한 대로 모두 처리할 수 없다.</li>
+</ol>
+<p>그래서 워커를 여러 대 쓰니, 이전에 설명한 것 처럼 여러 워커가 한 작업을 처리하는 문제가 발생한다.</p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-4.webp#1024x524" alt="" width="416" loading="lazy"><figcaption>데이터베이스라면, Lock을 이용해 한 워커만 접근하도록 막을 수 있다</figcaption></figure>
+<p>동시에 여러 워커가 저장소에 타이머를 가져가려 해도, <strong>가장 빨리 온 워커에게만 타이머를 맡기면 해결</strong>된다.<br>타이머를 데이터베이스에 저장했을 경우, <strong>Lock</strong>을 사용해 해당 동작을 구현할 수 있다.</p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-5.webp#1024x349" alt="" width="512" loading="lazy"><figcaption>다른 저장소를 사용할 수 있지만, 작업과 타이머를 한 트랜잭션으로 묶을 수 없어진다</figcaption></figure>
+<p>타이머를 주문 정보와 같은 데이터베이스에 보관하면, <strong>데이터베이스 부하가 증가</strong>한다.<br>또, 타이머를 조회하는 간격이 짧을수록 데이터베이스 조회 부담은 더 커진다.</p>
+<p>데이터베이스가 이 부하를 감당하기 어렵다고 하면, 타이머를 데이터베이스 대신 다른 저장소에 보관하는걸 고려하자.<br>대표적으로 <strong>Redis의 정렬 집합(ZEST)</strong> 같은 저장소를 사용할 수 있다.</p>
+<p>대신, 타이머를 다른 저장소에 보관하면, 작업과 타이머 상태 갱신을 <strong>한 트랜잭션으로 관리할 수 없어진다.</strong><br>정합성을 관리해야 하는 부담까지 고려해서 선택하도록 하자.</p>
+<h3 id="3.-워커가-작업-도중-죽을-수-있다-→-리스,-하트비트">3. 워커가 작업 도중 죽을 수 있다 → 리스, 하트비트</h3>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-6.webp#1024x524" alt="" width="464" loading="lazy"><figcaption>처리하다가 중단된 타이머는 영영 처리 중 상태로 남는다</figcaption></figure>
+<p>워커가 타이머를 가져가 작업을 처리하는 와중에 죽으면 어떻게 될까?<br>타이머에는 처리 중이라고 표시되어 있으니, 다른 워커가 그 타이머를 가져갈 수 없다.<br>즉, <strong>처리 도중 워커가 죽은 타이머는 영영 처리되지 않는다.</strong></p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-7.webp#1024x523" alt="" width="464" loading="lazy"><figcaption>리스가 만료되면 다른 워커가 처리한다</figcaption></figure>
+<p>이런 상황을 막기 위해, 워커가 <strong>타이머를 언제까지 담당할건지</strong>를 표시해주자.<br>이 표시를 <strong>리스(Lease)</strong>라고 한다.</p>
+<p>워커가 중간에 죽더라도, <strong>리스가 끝난 타이머를 다른 워커가 가져가 처리</strong>한다.</p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-8.webp#1024x437" alt="" width="416" loading="lazy"><figcaption>워커가 작업 중이라면 하트비트를 통해 리스를 연장한다</figcaption></figure>
+<p>작업이 너무 오래 걸린다면, 워커가 잘 동작하고 있어도 리스 안에 작업을 끝내지 못할 수 있다.<br>워커가 살아 있다면 주기적으로 <strong>하트비트를 보내 리스를 연장</strong>하게 만들자.</p>
+<h3 id="4.-이전-워커가-뒤늦게-동작할-수-있다-→-펜싱-토큰">4. 이전 워커가 뒤늦게 동작할 수 있다 → 펜싱 토큰</h3>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-9.webp#1024x512" alt="" width="416" loading="lazy"><figcaption>뒤늦게 재개한 워커 A가 최신 결과를 덮어쓴다</figcaption></figure>
+<p>워커가 죽진 않았지만 오래 멈춰있었다고 가정해보자.<br>멈추면 하트비트를 보내지 못하니, 리스가 끝나서 다른 워커가 타이머를 가져간다.</p>
+<p>하지만 멈췄던 워커는 그 사이에 다른 워커가 가져갔는지 알 수 없으니, 작업을 이어서 처리한다. 결국, 다른 워커가 처리한 최신 작업을 덮어쓰게 된다.</p>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-10.webp#1024x512" alt="" width="416" loading="lazy"><figcaption>펜싱 토큰을 사용해 최신 결과를 덮어쓰지 못하게 막자</figcaption></figure>
+<p>이런 문제를 방지하기 위해 <strong>펜싱 토큰</strong>을 사용할 수 있다.</p>
+<p>펜싱 토큰은 리스를 줄 때 마다 1씩 커지는 값이다.<br>저장소에 작업을 반영할 때, <strong>작업의 펜싱 토큰 값</strong>이 <strong>저장된 값보다 작으면 거절</strong>하도록 구현하면 된다.</p>
+<h3 id="5.-이미-끝난-작업을-처리할-수-있다-→-조건부-UPDATE">5. 이미 끝난 작업을 처리할 수 있다 → 조건부 UPDATE</h3>
+<p>다음과 같은 다양한 이유로, 전달된 <strong>이벤트가 이미 처리된 상태</strong>일 수 있다.</p>
+<ol>
+<li>이벤트를 보내는 쪽에서, 같은 이벤트를 여러 번 전달한다.</li>
+<li>이벤트가 워커까지 오기 전에 다른 요소로 인해 이미 처리되었다.</li>
+</ol>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-11.webp#1024x524" alt="" width="464" loading="lazy"><figcaption>조건부 UPDATE를 통해, 아직 처리되지 않은 주문만 처리하자</figcaption></figure>
+<p>이미 처리된 이벤트를 또 처리하지 않도록 <strong>조건부 UPDATE</strong>를 사용하자.</p>
+<p>조건부 UPDATE를 사용해 작업을 롤백하더라도, 트랜잭션 밖의 작업까지 롤백되진 않는다.<br>이런 작업이 있을 경우, 멱등성을 활용하거나 별도 롤백 정책을 구성하도록 하자.</p>
+<h2 id="타이머는-늦게-울릴-수-있다">타이머는 늦게 울릴 수 있다</h2>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-12.webp#1024x341" alt="" width="464" loading="lazy"><figcaption>타이머를 실행하기까지 여러 과정이 존재한다</figcaption></figure>
+<p>다음과 같은 요소 때문에, 타이머는 정해 둔 시각에 딱 맞춰 울리지 않는다.</p>
+<ol>
+<li>스캔 주기: 실행 시각이 되어도, 스캔되기 전까지 대기 큐에 전달되지 않는다.</li>
+<li>워커 부족: 대기 큐에 들어왔어도, 워커가 곧바로 처리하지 못할 수 있다.</li>
+</ol>
+<p>그러므로, 타이머 기능을 설계할 때는 “4시 30분부터 <strong>5초 안에 처리</strong>된다”처럼 얼마나 늦어도 되는지를 같이 정하자.</p>
+<h2 id="타이머가-몰리지-않게-만들자">타이머가 몰리지 않게 만들자</h2>
+<figure class="rilog-figure"><img src="/assets/rilog/626-image-13.webp#1024x524" alt="" width="416" loading="lazy"><figcaption>많은 타이머가 같은 시간에 몰리니 부하가 집중된다</figcaption></figure>
+<p>많은 타이머가 같은 시각에 몰리면, 그 순간에 부하가 몰린다.<br>데이터베이스 처리량 등을 고려해, <strong>타이머의 시작 시각을 몇 분 정도 분산</strong>해 놓자.</p>
+<h2 id="요약">요약</h2>
+<div class="article-table"><table><tbody><tr><th colspan="1" rowspan="1"><p>문제</p></th><th colspan="1" rowspan="1"><p>해결 방법</p></th></tr><tr><td colspan="1" rowspan="1"><p>서버를 재시작하면, <strong>메모리에 있던 타이머가 사라진다</strong></p></td><td colspan="1" rowspan="1"><p>타이머를 <strong>서버 밖 저장소</strong>에 보관한다</p></td></tr><tr><td colspan="1" rowspan="1"><p>여러 워커가 <strong>같은 타이머를 동시에 처리</strong>한다</p></td><td colspan="1" rowspan="1"><p><strong>락</strong>으로 한 워커만 타이머를 가져가게 한다</p></td></tr><tr><td colspan="1" rowspan="1"><p>작업 도중 워커가 죽으면, <strong>타이머가 영영 처리되지 않는다</strong></p></td><td colspan="1" rowspan="1"><p><strong>리스</strong>가 만료되면 다른 워커가 이어받게 만든다<br>작업이 길어지면 <strong>하트비트</strong>로 리스를 연장한다</p></td></tr><tr><td colspan="1" rowspan="1"><p>이전 워커가 뒤늦게 <strong>최신 결과를 덮어쓴다</strong></p></td><td colspan="1" rowspan="1"><p><strong>펜싱 토큰</strong>을 사용해, 저장소가 이전 워커의 쓰기를 거절한다</p></td></tr><tr><td colspan="1" rowspan="1"><p><strong>이미 처리된 작업</strong>에 대한 이벤트가 전달된다</p></td><td colspan="1" rowspan="1"><p><strong>조건부 UPDATE</strong>를 사용해, 처리가 필요한 작업만 수행한다<br>트랜잭션 밖의 작업은 <strong>멱등성</strong> 등으로 보호한다</p></td></tr><tr><td colspan="1" rowspan="1"><p>타이머가 <strong>정해진 시각에 딱 실행되지 않는다</strong></p></td><td colspan="1" rowspan="1"><p><strong>언제까지 지연되도 되는지 기준</strong>을 정한다<br><strong>스캔 주기</strong>와 <strong>워커 처리량</strong>을 기준에 맞춘다</p></td></tr><tr><td colspan="1" rowspan="1"><p>같은 시각에 타이머가 몰려 <strong>부하가 집중</strong>된다</p></td><td colspan="1" rowspan="1"><p>타이머의 시작 <strong>시각을 분산</strong>한다</p></td></tr></tbody></table></div>

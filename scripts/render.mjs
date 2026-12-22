@@ -84,7 +84,30 @@ function card(post) {
   </article></li>`;
 }
 
-export function feed(current, posts, preview, path = current.path) {
+function seriesPosts(collection, currentPost) {
+  if (!collection.posts.length) return '<p class="empty-state">아직 올라온 글이 없어요.</p>';
+  const heading = currentPost ? 'h3' : 'h2';
+  return `<ol class="series-posts">${collection.posts.map((post) => `<li value="${post.seriesOrder}"><a class="series-post-link" href="${post.path}" ${post === currentPost ? 'aria-current="page"' : ''}><span class="series-post-order" aria-hidden="true">${post.seriesOrder}</span><div><${heading} class="series-post-title">${escape(post.title)}</${heading}><p class="series-post-summary">${escape(post.summary)}</p></div></a></li>`).join('\n')}</ol>`;
+}
+
+function featuredSeries(collections) {
+  const featured = collections.filter((collection) => collection.featured && collection.posts.length);
+  if (!featured.length) return '';
+  return `<section class="featured-series" aria-labelledby="series-heading"><h2 class="section-heading" id="series-heading">시리즈</h2>${featured.map((collection) => `<a class="series-card" href="${collection.path}"><span class="series-card-meta">${collection.posts.length}개의 글</span><h3 class="series-card-title">${escape(collection.title)}</h3><p class="series-card-summary">${escape(collection.summary)}</p><ul class="series-card-preview">${collection.posts.slice(0, 3).map((post) => `<li>${escape(post.title)}</li>`).join('')}</ul><span class="series-card-action">시리즈 읽기 <span aria-hidden="true">→</span></span></a>`).join('\n')}</section>`;
+}
+
+export function seriesPage(collection, preview) {
+  return layout({
+    page: 'series',
+    title: `${collection.title} | ${site.name}`,
+    description: collection.summary,
+    path: collection.path,
+    preview,
+    content: `<section class="series-page"><a class="back-link" href="/">${icon('left')} 기술 글 목록</a><header class="series-header"><h1 class="series-title">${escape(collection.title)}</h1><p class="series-summary">${escape(collection.summary)}</p><span class="series-count">${collection.posts.length}개의 글</span></header>${seriesPosts(collection)}</section>`,
+  });
+}
+
+export function feed(current, posts, preview, path = current.path, collections = []) {
   const isAll = current.key === 'all';
   const visible = isAll ? posts : posts.filter(({ category }) => category === current);
   const tabs = categories.map((category) => {
@@ -105,6 +128,7 @@ export function feed(current, posts, preview, path = current.path) {
       <h1 class="wordmark">${brand}</h1>
       <p class="hero-description">${escape(site.description)}</p>
     </header>
+    ${path === '/' ? featuredSeries(collections) : ''}
     <section class="feed" aria-labelledby="feed-title">
       <header class="feed-toolbar">
         <div class="feed-heading"><h2 id="feed-title">${current.title}</h2><span class="post-count">${visible.length}개</span><span class="sort-label">최신순</span>${visible.some((post) => post.preview) ? '<span class="preview-note">예시 글</span>' : ''}</div>
@@ -115,7 +139,7 @@ export function feed(current, posts, preview, path = current.path) {
   });
 }
 
-export function article(post, newer, older, preview) {
+export function article(post, newer, older, preview, collection) {
   const title = escape(post.title);
   const summary = escape(post.summary);
   const cover = post.cover ? `<img class="article-cover" src="${escape(post.cover)}" width="640" height="360" alt="${escape(post.coverAlt || '')}" decoding="async">` : '';
@@ -141,6 +165,7 @@ export function article(post, newer, older, preview) {
       </header>
       ${cover}
       <div class="article-content">${post.body}</div>
+      ${collection ? `<section class="article-series" aria-labelledby="article-series-title"><header class="article-series-header"><h2 id="article-series-title"><a href="${collection.path}">${escape(collection.title)}</a></h2></header>${seriesPosts(collection, post)}</section>` : ''}
       ${neighbors ? `<nav class="article-navigation" aria-label="다른 글">${neighbors}</nav>` : ''}
     </article>`,
   });
