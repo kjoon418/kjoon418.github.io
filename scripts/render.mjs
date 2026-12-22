@@ -94,8 +94,8 @@ function featuredSeries(collections) {
   const featured = collections.filter((collection) => collection.featured && collection.posts.length);
   if (!featured.length) return '';
   return `<section class="featured-series" aria-labelledby="series-heading"><h2 class="section-heading" id="series-heading">시리즈</h2><ul class="post-grid" role="list">${featured.map((collection) => {
-    const cover = collection.posts.find((post) => post.cover);
-    return `<li><article class="post-card"><a class="card-link" href="${collection.path}">${cover ? `<img class="card-cover" src="${escape(cover.cover)}" width="640" height="360" alt="" decoding="async">` : `<div class="card-cover" aria-hidden="true">${initial}</div>`}<h3 class="card-title">${escape(collection.title)}</h3><p class="card-summary">${escape(collection.summary)}</p><div class="card-meta">${collection.posts.length}개의 글</div></a></article></li>`;
+    const covers = collection.posts.filter((post) => post.cover).slice(0, 3);
+    return `<li><article class="post-card"><a class="card-link" href="${collection.path}">${covers.length ? `<div class="series-cover-stack" aria-hidden="true">${covers.map((post) => `<img class="card-cover" src="${escape(post.cover)}" width="640" height="360" alt="" decoding="async">`).join('')}</div>` : `<div class="card-cover" aria-hidden="true">${initial}</div>`}<h3 class="card-title">${escape(collection.title)}</h3><p class="card-summary">${escape(collection.summary)}</p><div class="card-meta">${collection.posts.length}개의 글</div></a></article></li>`;
   }).join('')}</ul></section>`;
 }
 
