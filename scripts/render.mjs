@@ -166,9 +166,9 @@ export function article(post, newer, older, preview, collection) {
         <p class="article-summary">${summary}</p>
         ${date(post, 'article-date', { withTime: true })}
       </header>
+      ${collection ? `<nav class="article-series" aria-label="시리즈 목차"><details open><summary>${escape(collection.title)} <span class="series-position">${collection.posts.indexOf(post) + 1} / ${collection.posts.length}</span></summary><a class="series-overview-link" href="${collection.path}">시리즈 전체 보기 →</a>${seriesPosts(collection, post)}</details></nav>` : ''}
       ${cover}
       <div class="article-content">${post.body}</div>
-      ${collection ? `<section class="article-series" aria-labelledby="article-series-title"><header class="article-series-header"><h2 id="article-series-title"><a href="${collection.path}">${escape(collection.title)}</a></h2></header>${seriesPosts(collection, post)}</section>` : ''}
       ${neighbors ? `<nav class="article-navigation" aria-label="다른 글">${neighbors}</nav>` : ''}
     </article>`,
   });
