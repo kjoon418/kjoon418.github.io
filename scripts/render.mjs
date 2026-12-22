@@ -87,13 +87,16 @@ function card(post) {
 function seriesPosts(collection, currentPost) {
   if (!collection.posts.length) return '<p class="empty-state">아직 올라온 글이 없어요.</p>';
   const heading = currentPost ? 'h3' : 'h2';
-  return `<ol class="series-posts">${collection.posts.map((post) => `<li value="${post.seriesOrder}"><a class="series-post-link" href="${post.path}" ${post === currentPost ? 'aria-current="page"' : ''}><span class="series-post-order" aria-hidden="true">${post.seriesOrder}</span><div><${heading} class="series-post-title">${escape(post.title)}</${heading}><p class="series-post-summary">${escape(post.summary)}</p></div></a></li>`).join('\n')}</ol>`;
+  return `<ol class="series-posts">${collection.posts.map((post) => `<li value="${post.seriesOrder}"><a class="series-post-link" href="${post.path}" ${post === currentPost ? 'aria-current="page"' : ''}><span class="series-post-order" aria-hidden="true">${post.seriesOrder}</span>${!currentPost && post.cover ? `<img class="series-post-cover" src="${escape(post.cover)}" alt="" width="160" height="90" loading="lazy">` : ''}<div class="series-post-text"><${heading} class="series-post-title">${escape(post.title)}</${heading}><p class="series-post-summary">${escape(post.summary)}</p></div></a></li>`).join('\n')}</ol>`;
 }
 
 function featuredSeries(collections) {
   const featured = collections.filter((collection) => collection.featured && collection.posts.length);
   if (!featured.length) return '';
-  return `<section class="featured-series" aria-labelledby="series-heading"><h2 class="section-heading" id="series-heading">시리즈</h2>${featured.map((collection) => `<a class="series-card" href="${collection.path}"><span class="series-card-meta">${collection.posts.length}개의 글</span><h3 class="series-card-title">${escape(collection.title)}</h3><p class="series-card-summary">${escape(collection.summary)}</p><ul class="series-card-preview">${collection.posts.slice(0, 3).map((post) => `<li>${escape(post.title)}</li>`).join('')}</ul><span class="series-card-action">시리즈 읽기 <span aria-hidden="true">→</span></span></a>`).join('\n')}</section>`;
+  return `<section class="featured-series" aria-labelledby="series-heading"><h2 class="section-heading" id="series-heading">시리즈</h2><ul class="post-grid" role="list">${featured.map((collection) => {
+    const cover = collection.posts.find((post) => post.cover);
+    return `<li><article class="post-card"><a class="card-link" href="${collection.path}">${cover ? `<img class="card-cover" src="${escape(cover.cover)}" width="640" height="360" alt="" decoding="async">` : `<div class="card-cover" aria-hidden="true">${initial}</div>`}<h3 class="card-title">${escape(collection.title)}</h3><p class="card-summary">${escape(collection.summary)}</p><div class="card-meta">${collection.posts.length}개의 글</div></a></article></li>`;
+  }).join('')}</ul></section>`;
 }
 
 export function seriesPage(collection, preview) {

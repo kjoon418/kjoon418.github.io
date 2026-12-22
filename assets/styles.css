@@ -157,13 +157,6 @@ div.card-cover { display: flex; align-items: center; justify-content: center; }
 .featured-series, .series-page { width: min(calc(100% - 2 * clamp(24px, 5vw, 76px)), 1376px); margin-inline: auto; }
 .featured-series { margin-bottom: 42px; }
 .section-heading { margin: 0 0 16px; font-size: 18px; font-weight: 700; letter-spacing: -.025em; }
-.series-card { display: block; position: relative; padding: clamp(24px, 4vw, 44px); overflow: hidden; border: 1px solid #cfd9e9; border-radius: 14px; background: #e8edf6; text-decoration: none; }
-.series-card:hover { background: #e1e8f4; }
-.series-card-meta { color: #465979; font-size: 13px; }
-.series-card-title { margin: 10px 0; font-size: clamp(26px, 3.5vw, 40px); font-weight: 800; line-height: 1.25; letter-spacing: -.035em; }
-.series-card-summary { max-width: 58ch; margin: 0; color: #465979; font-size: 15px; line-height: 1.65; }
-.series-card-preview { margin: 20px 0 0; padding-left: 1.3em; color: var(--body); font-size: 14px; line-height: 1.8; }
-.series-card-action { display: inline-block; margin-top: 22px; font-size: 14px; font-weight: 700; }
 .series-page { max-width: 880px; padding-block: 40px; }
 .series-header { margin: 20px 0 32px; }
 .series-title { margin: 0; font-size: clamp(32px, 4vw, 48px); line-height: 1.2; letter-spacing: -.035em; }
@@ -172,7 +165,7 @@ div.card-cover { display: flex; align-items: center; justify-content: center; }
 .series-posts { list-style: none; margin: 0; padding: 0; }
 .series-posts > li { border-top: 1px solid var(--line); }
 .series-posts > li:last-child { border-bottom: 1px solid var(--line); }
-.series-post-link { display: flex; align-items: baseline; gap: 18px; padding: 22px 12px; border-radius: 8px; text-decoration: none; }
+.series-post-link { display: flex; align-items: center; gap: 18px; padding: 22px 12px; border-radius: 8px; text-decoration: none; }
 .series-post-link:hover, .series-post-link[aria-current="page"] { background: #e9edf4; }
 .series-post-order { flex: none; min-width: 1.5em; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .series-post-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.5; letter-spacing: -.02em; overflow-wrap: anywhere; }
@@ -187,8 +180,15 @@ div.card-cover { display: flex; align-items: center; justify-content: center; }
 @media (max-width: 620px) {
   .featured-series, .series-page { width: calc(100% - 36px); }
   .featured-series { margin-bottom: 28px; }
-  .series-card-summary { font-size: 14px; }
   .series-post-link { gap: 12px; padding-inline: 8px; }
   .series-post-title { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .card-cover { transition: none; } }
+
+.series-post-cover { flex: none; width: 160px; height: 90px; object-fit: cover; border-radius: 8px; }
+.series-post-text { min-width: 0; }
+@media (max-width: 620px) {
+  .series-post-cover { width: 96px; height: 64px; }
+  .series-page .series-post-link { flex-wrap: wrap; }
+  .series-page .series-post-text { flex-basis: 100%; }
+}
